@@ -1,7 +1,9 @@
 
 <div align="center">
 
-# 🏙️ PulseCity
+<img src="webviz/static/icons/icon-512.png" alt="PulseCity ikonu" width="140" />
+
+# PulseCity
 
 > Dağıtık ve gerçek zamanlı veri işleme platformu.
 

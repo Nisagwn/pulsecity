@@ -18,7 +18,7 @@ package main
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -27,6 +27,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,6 +44,33 @@ import (
 
 //go:embed static/index.html
 var indexHTML []byte
+
+// Ikonlar da HTML gibi binary'ye gomulur: calisma aninda dosya sistemine
+// bagimlilik yok, Dockerfile'da ek COPY gerekmiyor.
+//
+//go:embed static/icons
+var iconFS embed.FS
+
+// serveIcon, URL'deki son parcayi (dosya adini) gomulu ikonlar arasinda arar.
+// Boylece hem /icons/logo.png hem de tarayicilarin kendiliginden istedigi
+// /favicon.ico ayni yoldan karsilanir.
+func serveIcon(w http.ResponseWriter, r *http.Request) {
+	name := path.Base(r.URL.Path)
+	data, err := iconFS.ReadFile("static/icons/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	// Tur acikca yazilir: alpine imajinda sistem mime tablosu yok ve Go'nun
+	// yerlesik tablosunda .ico bulunmuyor.
+	contentType := "image/png"
+	if strings.HasSuffix(name, ".ico") {
+		contentType = "image/x-icon"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Write(data)
+}
 
 var (
 	metricConnectedClients = promauto.NewGauge(prometheus.GaugeOpts{
@@ -796,6 +824,8 @@ func main() {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(indexHTML)
 	})
+	mux.HandleFunc("/icons/", serveIcon)
+	mux.HandleFunc("/favicon.ico", serveIcon)
 	mux.HandleFunc("/ws", h.serveWS)
 	mux.Handle("/metrics", promhttp.Handler())
 
